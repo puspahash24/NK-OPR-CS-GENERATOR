@@ -1,6 +1,6 @@
 # OPR-C&S Builder & Dashboard
 
-<img src="icons/icon.svg" width="96" align="right" alt="App icon: ore stockpile in three bands on a conveyor with a check mark">
+<img src="icon.svg" width="96" align="right" alt="App icon: ore stockpile in three bands on a conveyor with a check mark">
 
 Builds the **daily Ore Processing Report (OPR)** and the **C&S Plant Report** for Noamundi NRD from the plant, logistics and laboratory reports. It checks both workbooks for errors and shows the **ROM quality dashboard** (on-date and monthly cumulative).
 
@@ -48,7 +48,7 @@ Theme (light / dark / auto, 8 accent colours, density) is under the ◐ button. 
 index.html              the app (built, self-contained)
 manifest.webmanifest    install metadata
 sw.js                   offline cache (bump VERSION after each update)
-icons/                  app icon (SVG master + PNG sizes, maskable)
+                  app icon (SVG master + PNG sizes, maskable)
 src/                    sources: ui.html, core.js (parsers & mapping), check.js (checker),
                         patch.js (xlsx writer), evalbook.js (formula engine), dash_* (dashboard),
                         xlsx.core.min.js (SheetJS CE 0.18.5), jszip.min.js (JSZip 3), build.py
@@ -56,7 +56,7 @@ src/                    sources: ui.html, core.js (parsers & mapping), check.js 
 
 ### Updating
 
-Edit the files in `src/`, then run `python3 src/build.py` to regenerate `index.html`. Change `VERSION` in `sw.js` so installed copies pick up the new version.
+Edit the source files, then run `python3 build.py` to regenerate `index.html`. Change `VERSION` in `sw.js` so installed copies pick up the new version.
 
 ### Publishing on GitHub Pages
 
