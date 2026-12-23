@@ -1,0 +1,16 @@
+{
+  "name": "OPR-C&S Builder & Dashboard",
+  "short_name": "OPR-C&S",
+  "description": "Builds the daily Ore Processing Report and C&S Plant Report from plant, logistics and laboratory reports, checks them, and shows the ROM quality dashboard. Works offline.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#0f3a5f",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

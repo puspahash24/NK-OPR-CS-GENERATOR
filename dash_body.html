@@ -1,0 +1,38 @@
+
+<div class="top">
+  <h1>NRD ROM Quality Dashboard <small>On-date &amp; monthly cumulative · OPR + C&amp;S</small></h1>
+  <div class="sp"></div>
+  <button class="tbtn" id="bPng" title="Save the dashboard as a PNG image">⬇ PNG</button>
+  <button class="tbtn" id="bCopy" title="Copy the dashboard image to paste in mail / WhatsApp">⧉ Copy image</button>
+  <button class="tbtn" id="bPrint">🖶 Print</button>
+  <button class="tbtn pri" id="bSet">⚙ Settings</button>
+</div>
+<div class="wrap">
+  <div class="srcs">
+    <div class="src" id="zOPR" data-kind="OPR"><div class="ic">OPR</div><div class="tx"><b>Ore Processing Report</b><span id="sOPR">Drop the OPR workbook here</span></div><label class="btn">Upload<input type="file" accept=".xlsx,.xlsm,.xlsb,.xls" data-kind="OPR"></label></div>
+    <div class="src" id="zCS" data-kind="CS"><div class="ic">C&amp;S</div><div class="tx"><b>C&amp;S Plant Report</b><span id="sCS">Drop the C&amp;S plant report here</span></div><label class="btn">Upload<input type="file" accept=".xlsx,.xlsm,.xlsb,.xls" data-kind="CS"></label></div>
+  </div>
+  <div class="bar">
+    <div class="seg" id="viewSeg"><button data-v="on">On-date</button><button data-v="cum">Monthly cumulative</button><button data-v="both">Both</button><button data-v="table">Table</button></div>
+    <div class="datebox"><button id="dPrev" title="Previous day">‹</button><input type="date" id="dPick"><button id="dNext" title="Next day">›</button></div>
+    <button class="btn" id="dLatest" title="Jump to the latest day that has data">Latest day</button>
+    <span class="note" id="dInfo"></span>
+  </div>
+  <div id="warns"></div>
+  <div id="main"></div>
+</div>
+
+<div class="modal" id="mSet"><div class="mbox">
+  <div class="mhead"><h2>Settings</h2><button class="btn" id="setClose">Done</button></div>
+  <div class="tabs" id="setTabs">
+    <button data-t="plants" class="on">Plants &amp; quality targets</button>
+    <button data-t="ton">Tonnage targets</button>
+    <button data-t="os">Oversize &amp; colours</button>
+    <button data-t="map">Data map</button>
+    <button data-t="io">Import / backup</button>
+  </div>
+  <div class="mbody" id="setBody"></div>
+</div></div>
+<div class="toast" id="toast"></div>
+<div class="busy" id="busy"><span id="busyMsg">Reading workbook…</span></div>
+

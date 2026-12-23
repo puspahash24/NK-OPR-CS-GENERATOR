@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OPR-C&amp;S Builder</title>
+<meta name="theme-color" content="#0f3a5f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="claude:search" content="OPR-C&amp;S Builder and Dashboard: offline tool that builds the daily Ore Processing Report and Crushing &amp; Screening report from plant production, laboratory chemistry and sieve-analysis reports. You upload or paste each source report, review shift-wise tonnage and quality, write the values into the monthly workbooks and run an error checker. Looks like a plant shift log with tabs and ruled tables.">
+<style>
+/* VOICE work tool: calm, precise, friendly
+   IDEA a plant control-room console: left rail of steps, a shift-log work area, status lamps
+   PICTURE the live shift tables and the dashboard itself
+   COLOUR neutral paper or night ground, one user-chosen accent, ore red/amber/green status lamps
+   TYPE system sans throughout (offline); tabular figures in tables
+   LAYOUT app bar on top, step rail at left (top strip below 900px), work area max 1320px */
+:root{color-scheme:light dark;--acc:light-dark(#2e6f8e,#6fb3d4);--bg:light-dark(#f4f6f8,#0d151a);--card:light-dark(#ffffff,#141f26);--ink:light-dark(#16212a,#e6edf1);--mute:light-dark(#5b6872,#93a5b0);--rule:light-dark(#dde3e8,#25343d);--panel:light-dark(color-mix(in srgb,var(--acc) 9%,#fff),color-mix(in srgb,var(--acc) 14%,#141f26));--chip:light-dark(#eef2f5,#1b2932);--red:light-dark(#d7261e,#ff6a5c);--amb:light-dark(#b86e00,#f1b24a);--ok:light-dark(#1d8a52,#5fcf92);--slate:var(--acc);--rad:12px;--shadow:0 1px 2px rgb(0 0 0/.05),0 4px 14px rgb(0 0 0/.05)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:inherit;letter-spacing:-.015em;line-height:1.15;margin:0;font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--rule);background:var(--card);border-radius:9px;padding:8px 14px;min-height:40px;cursor:pointer;font-weight:600;font-size:14px;transition:border-color .15s,background .15s}
+.btn:hover{border-color:var(--acc)}.btn:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,.tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0d151a)}.btn.pri:hover{filter:brightness(1.08)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn svg{width:16px;height:16px;flex:none}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+body{display:grid;grid-template-columns:236px minmax(0,1fr);grid-template-areas:"top top" "side main";min-height:100vh}
+.appbar{grid-area:top;position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px max(2vw,16px);background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto}
+.logo{width:42px;height:42px;flex:none;filter:drop-shadow(0 2px 4px rgb(0 0 0/.15))}
+.brand h1{font-size:clamp(18px,2.2vw,22px)}
+.brand small{display:block;font-size:12.5px;color:var(--mute);font-weight:400;margin-top:2px}
+.datebox{display:flex;align-items:center;gap:4px;background:var(--chip);border-radius:11px;padding:4px}
+.datebox .btn{min-height:36px;padding:6px 10px;border-color:transparent;background:transparent}
+.datebox input{padding:6px 8px;border:1px solid var(--rule);border-radius:8px;min-height:36px;background:var(--card);font-weight:600}
+.datebox label{font-size:12.5px;color:var(--mute);padding:0 4px}
+.iconbtn{width:42px;height:42px;padding:0;justify-content:center;border-radius:11px}
+.iconbtn svg{width:20px;height:20px}
+.tabs{grid-area:side;position:sticky;top:63px;align-self:start;height:calc(100vh - 63px);display:flex;flex-direction:column;gap:4px;padding:16px 12px;border-right:1px solid var(--rule);background:var(--card);overflow-y:auto}
+.tabs .lab{font-size:12px;color:var(--mute);padding:4px 10px 6px}
+.tabs button{display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-radius:10px;cursor:pointer;color:var(--mute);font-weight:600;font-size:14.5px}
+.tabs button .ico{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--chip);color:var(--mute)}
+.tabs button .ico svg{width:18px;height:18px}
+.tabs button:hover{background:var(--chip);color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--panel);color:var(--ink)}
+.tabs button[aria-selected=true] .ico{background:var(--acc);color:light-dark(#fff,#0d151a)}
+.tabs .cnt{display:inline-block;min-width:22px;text-align:center;padding:1px 7px;border-radius:10px;font-size:12px;background:var(--chip);color:var(--ink)}
+.tabs .cnt.e{background:var(--red);color:#fff}
+.tabs .foot{margin-top:auto;font-size:12px;color:var(--mute);padding:12px 10px 0;border-top:1px solid var(--rule)}
+main{grid-area:main;min-width:0}
+.page{display:none;padding:22px max(2.4vw,16px) 70px;max-width:1320px}.page.on{display:block;animation:fade .18s ease-out}
+@keyframes fade{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
+.phead{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 16px;margin-bottom:14px}
+.phead h2{font-size:clamp(22px,2.6vw,28px)}
+.phead p{margin:4px 0 0;color:var(--mute);max-width:78ch}
+.phead .grow{flex:1 1 320px}
+.lede{color:var(--mute);max-width:80ch;margin:4px 0 16px}
+.hint{font-size:13px;color:var(--mute)}
+.nextbar{display:flex;justify-content:flex-end;gap:8px;margin-top:22px;padding-top:14px;border-top:1px solid var(--rule)}
+.pop{position:absolute;right:max(2vw,16px);top:62px;width:min(340px,calc(100vw - 32px));background:var(--card);border:1px solid var(--rule);border-radius:14px;box-shadow:0 12px 40px rgb(0 0 0/.18);padding:16px;z-index:8;display:none}
+.pop.on{display:block}
+.pop h4{margin:0 0 8px;font-size:13px;color:var(--mute);font-weight:600}
+.seg{display:flex;background:var(--chip);border-radius:10px;padding:3px;gap:3px;margin-bottom:14px}
+.seg button{flex:1;border:0;background:none;padding:7px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13.5px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.sw{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sw button{border:2px solid transparent;border-radius:10px;padding:6px 4px;background:var(--chip);cursor:pointer;font-size:12px;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:4px}
+.sw button i{display:block;width:26px;height:26px;border-radius:50%}
+.sw button[aria-pressed=true]{border-color:var(--ink)}
+@media(max-width:900px){body{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "side" "main"}.tabs{position:sticky;top:0;height:auto;flex-direction:row;overflow-x:auto;padding:8px 10px;border-right:0;border-bottom:1px solid var(--rule);z-index:5}.tabs button{width:auto;flex:none;grid-template-columns:26px auto auto;padding:6px 10px}.tabs button .ico{width:26px;height:26px}.tabs .lab,.tabs .foot{display:none}.appbar{position:static}}
+@media(max-width:600px){.brand small{display:none}.datebox label{display:none}.tabs button .txt{display:none}.tabs button{grid-template-columns:26px auto}}
+</style>
+<header class="appbar">
+  <div class="brand"><svg class="logo" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f3a5f"/><stop offset="1" stop-color="#1d6f93"/></linearGradient>
+    <clipPath id="lg-pile"><path d="M88 384 L256 150 L424 384 Z"/></clipPath>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#lg-bg)"/>
+  <circle cx="256" cy="300" r="190" fill="#ffffff" opacity=".06"/>
+  <g clip-path="url(#lg-pile)">
+    <rect x="80" y="140" width="360" height="86" fill="#f3b55b"/>
+    <rect x="80" y="226" width="360" height="80" fill="#de6a2f"/>
+    <rect x="80" y="306" width="360" height="80" fill="#a3311f"/>
+    <path d="M256 150 L424 384 L300 384 Z" fill="#000" opacity=".16"/>
+  </g>
+  <rect x="64" y="384" width="384" height="26" rx="13" fill="#e8f1f6"/>
+  <g fill="#0f3a5f"><circle cx="112" cy="397" r="7"/><circle cx="208" cy="397" r="7"/><circle cx="304" cy="397" r="7"/><circle cx="400" cy="397" r="7"/></g>
+  <circle cx="380" cy="150" r="74" fill="#ffffff"/>
+  <path d="M344 152 L370 178 L418 126" fill="none" stroke="#1d8a52" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<h1>OPR-C&amp;S Builder<small>Daily Ore Processing &amp; Crushing-Screening reports · Noamundi NRD</small></h1></div>
+  <div class="datebox">
+    <button class="btn" id="dPrev" aria-label="Previous day">◀</button>
+    <label for="rDate">Report date</label>
+    <input type="date" id="rDate">
+    <button class="btn" id="dNext" aria-label="Next day">▶</button>
+  </div>
+  <button class="btn iconbtn" id="helpBtn" aria-label="How it works" title="How it works"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17h.01"/></svg></button>
+  <button class="btn iconbtn" id="themeBtn" aria-label="Theme" title="Theme" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></button>
+  <div class="pop" id="themePop" role="dialog" aria-label="Theme">
+    <h4>Appearance</h4>
+    <div class="seg" id="modeSeg"><button data-m="auto">Auto</button><button data-m="light">Light</button><button data-m="dark">Dark</button></div>
+    <h4>Accent colour</h4>
+    <div class="sw" id="accSw"></div>
+    <h4 style="margin-top:14px">Density</h4>
+    <div class="seg" id="denSeg" style="margin-bottom:0"><button data-d="cozy">Comfortable</button><button data-d="compact">Compact</button></div>
+  </div>
+</header>
+<nav class="tabs" role="tablist" aria-label="Steps">
+  <div class="lab">Daily workflow</div>
+  <button role="tab" data-p="src" aria-selected="true"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h10l6 6v10H4z"/><path d="M14 4v6h6"/><path d="M8 14h8M8 17h5"/></svg></span><span class="txt">Sources</span><span class="cnt" id="cSrc">0/10</span></button>
+  <button role="tab" data-p="opr"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"/><path d="M5 20l5-9 3 4 3-6 3 11"/></svg></span><span class="txt">OPR review</span><span class="cnt" id="cOpr">0</span></button>
+  <button role="tab" data-p="cs"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1"/><path d="M6 14l2 6M18 14l-2 6M10 14h4"/></svg></span><span class="txt">C&amp;S review</span><span class="cnt" id="cCs">0</span></button>
+  <button role="tab" data-p="chk"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V7z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span><span class="txt">Checker</span><span class="cnt" id="cChk">–</span></button>
+  <button role="tab" data-p="out"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg></span><span class="txt">Write &amp; export</span><span></span></button>
+  <div class="lab" style="margin-top:10px">Insight</div>
+  <button role="tab" data-p="dash"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15a8 8 0 0 1 16 0"/><path d="M12 15l4-5"/><path d="M4 19h16"/></svg></span><span class="txt">ROM dashboard</span><span></span></button>
+  <div class="foot">Works offline · your files never leave this computer</div>
+</nav>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px}
+.card{position:relative;border:1px solid var(--rule);border-radius:var(--rad);padding:14px 16px 14px 18px;background:var(--card);display:flex;flex-direction:column;gap:7px;box-shadow:var(--shadow);overflow:hidden}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--rule)}
+.card.s-ok::before{background:var(--ok)}.card.s-warn::before{background:var(--amb)}.card.s-err::before{background:var(--red)}
+.card .ch{display:flex;align-items:flex-start;gap:10px}
+.card .ch h3{font-size:16px;flex:1}
+.badge{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:20px;background:var(--chip);color:var(--mute);white-space:nowrap}
+.badge.req{background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc)}
+.lamp{width:10px;height:10px;border-radius:50%;background:var(--rule);flex:none;margin-top:5px}
+.s-ok .lamp{background:var(--ok)}.s-warn .lamp{background:var(--amb)}.s-err .lamp{background:var(--red)}
+.card .feeds{font-size:13px;color:var(--mute)}
+.card .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.card .acts .btn{min-height:36px;padding:6px 12px}
+.card .st{font-size:12.5px;padding:6px 9px;background:var(--chip);border-radius:8px;color:var(--ink);overflow-wrap:anywhere}
+.card.target{background:var(--panel)}
+.pastebox{display:none;flex-direction:column;gap:6px}.pastebox.on{display:flex}
+.pastebox textarea{width:100%;min-height:80px;border:1.5px dashed var(--acc);border-radius:9px;padding:9px;background:var(--card);font-size:13px;resize:vertical}
+.items{font-size:12.5px;color:var(--mute);display:flex;flex-direction:column;gap:2px}
+.items span{display:flex;justify-content:space-between;gap:8px}.items button{border:0;background:none;color:var(--red);cursor:pointer;padding:0 4px}
+.sec{margin:28px 0 12px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.sec h2{font-size:19px}
+.gaps{border:1px solid var(--rule);border-radius:var(--rad);padding:12px 16px;background:var(--card);box-shadow:var(--shadow)}
+.gaps li{margin:4px 0}
+.man{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
+.man table{border-collapse:collapse;width:100%}.man th,.man td{padding:5px 6px;border-bottom:1px solid var(--rule);text-align:left;font-size:13.5px}
+.man input{width:100%;min-width:60px;padding:7px;border:1px solid var(--rule);border-radius:7px;background:var(--card);font-size:14px;text-align:right}
+.man input.filled{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--card))}
+.drop{outline:2px dashed var(--acc);outline-offset:-4px}
+.prog{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--card);border:1px solid var(--rule);border-radius:var(--rad);padding:12px 16px;box-shadow:var(--shadow);margin-bottom:6px}
+.prog .bar{flex:1 1 200px;height:8px;background:var(--chip);border-radius:6px;overflow:hidden}.prog .bar i{display:block;height:100%;background:var(--acc);border-radius:6px;transition:width .3s}
+.prog b{font-size:15px}
+.guide{background:var(--panel);border-radius:var(--rad);padding:14px 18px;margin-bottom:16px;display:none}
+.guide.on{display:block}
+.guide ol{margin:6px 0 0;padding-left:20px;display:grid;gap:4px}
+.ghead{font-size:13px;font-weight:700;color:var(--mute);margin:18px 0 8px;display:flex;align-items:center;gap:8px}
+.ghead::after{content:"";flex:1;height:1px;background:var(--rule)}
+:root[data-density=compact] .card{padding:10px 12px 10px 14px;gap:5px}
+:root[data-density=compact] .page{padding-top:14px}
+:root[data-density=compact] .tbl td{padding:3px 6px}
+</style>
+<main>
+<section class="page on" id="p-src">
+  <div class="phead"><div class="grow"><h2>Add today's reports</h2><p>Upload each workbook (the right day's sheet is picked from the report date) or paste the sheet straight from the mail preview.</p></div></div>
+  <div class="guide" id="guide"><b>How it works</b><ol>
+    <li><b>Pick the report date</b> at the top (yesterday by default).</li>
+    <li><b>Add the reports</b> below — Upload the workbook, drop it on a card, or click Paste and press Ctrl+V after copying the sheet from the mail preview.</li>
+    <li>Add your current <b>OPR and C&amp;S workbooks</b> so the tool can write into them, check them and feed the dashboard.</li>
+    <li>Fill or paste the <b>manual entries</b> (Metso LT tonnage, predicted ROM).</li>
+    <li>Look through <b>OPR / C&amp;S review</b>, run the <b>Checker</b>, then <b>download the updated workbooks</b> in Write &amp; export.</li>
+  </ol><p class="hint" style="margin:8px 0 0">Everything runs in this browser — nothing is uploaded anywhere. Manual entries and theme are remembered on this computer.</p></div>
+  <div class="prog"><b id="progTxt">0 of 10 added</b><div class="bar"><i id="progBar" style="width:0%"></i></div><span class="hint" id="progHint">Start with the production reports.</span></div>
+  <p class="lede" hidden>Add each report by <b>Upload</b> (the whole workbook — the right day's sheet is picked from the report date) or <b>Paste</b> (open the attachment preview in mail, select the sheet with Ctrl+A, copy, then click the paste box and press Ctrl+V). You can also drop files anywhere on a card.</p>
+  <div id="cards"></div>
+  <div class="sec"><h2>Manual entries</h2><span class="hint">Saved on this computer for the report date. Leave blank to skip.</span></div>
+  <div class="man" id="manual"></div>
+  <div class="sec"><h2>Data without a source in your files</h2></div>
+  <div class="gaps"><ul id="gaps" style="margin:0;padding-left:18px"></ul></div>
+  <div class="nextbar"><button class="btn pri" data-go="opr">Review OPR →</button></div>
+</section>
+
+<style>
+.tbl{border-collapse:collapse;width:100%;font-size:13.5px}
+.tbl{background:var(--card)}.tbl th{position:sticky;top:0;z-index:1;background:var(--panel);text-align:right;font-weight:600;padding:6px 7px;border-bottom:1px solid var(--ink);white-space:nowrap}
+.tbl th:first-child,.tbl th.l{text-align:left}
+.tbl td{padding:5px 7px;border-bottom:1px solid var(--rule)}
+.tbl tr.grp td{background:var(--chip);font-weight:700;font-size:14px;border-bottom:1px solid var(--rule)}
+.tbl td.pend{color:var(--amb);font-style:italic}
+.tbl td.miss{color:var(--red)}
+.tbl td.man{color:var(--slate);font-weight:600}
+.tbl .sm{font-size:12px;color:var(--mute)}
+.tbl tr.avg td{font-weight:700;border-bottom:1px solid var(--ink)}
+.tbl td.samp{max-width:220px;overflow-wrap:anywhere;font-size:12.5px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:6px 0 12px}
+.legend i{font-style:normal;font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px;margin:8px 0 18px}
+.kpi{border:1px solid var(--rule);border-top:3px solid var(--acc);background:var(--card);padding:10px 12px;border-radius:10px;box-shadow:var(--shadow)}
+.kpi b{display:block;font-size:clamp(20px,2.6vw,26px);font-variant-numeric:tabular-nums}
+.kpi span{font-size:12.5px;color:var(--mute)}
+.pending{border:1px solid var(--rule);border-left:4px solid var(--amb);padding:9px 13px;background:var(--card);border-radius:10px;font-size:13.5px;margin-bottom:14px}
+</style>
+<section class="page" id="p-opr">
+  <div class="phead"><div class="grow"><h2>Ore Processing Report — review</h2><p>Everything that will be written into the OPR for the report date, shift by shift. Hover a figure to see its source.</p></div></div>
+  <div class="kpis" id="oprK"></div>
+  <div class="pending" id="oprPend" hidden></div>
+  <div class="legend"><span><i style="color:var(--ink)">63.40</i> from source</span><span><i style="color:var(--slate)">63.40</i> manual</span><span><i style="color:var(--amb)">pending</i> sample listed, chemistry not yet in LIMS</span><span><i style="color:var(--red)">–</i> no source</span></div>
+  <h2 style="font-size:22px;margin:4px 0 8px">Plant Production</h2>
+  <div class="scroll"><table class="tbl" id="ppT"></table></div>
+  <h2 style="font-size:22px;margin:24px 0 8px">Quality by stream</h2>
+  <div class="scroll"><table class="tbl" id="qT"></table></div>
+  <div class="nextbar"><button class="btn pri" data-go="cs">Review C&amp;S →</button></div>
+</section>
+<section class="page" id="p-cs">
+  <div class="phead"><div class="grow"><h2>C&amp;S Plant Report — review</h2><p>ISS, Sandvik, Metso Katamati and Metso LT (Noamundi): tonnage, chemistry, moisture and PSD by shift.</p></div></div>
+  <div class="kpis" id="csK"></div>
+  <div class="pending" id="csPend" hidden></div>
+  <div class="scroll"><table class="tbl" id="csT"></table></div>
+  <div class="nextbar"><button class="btn pri" data-go="chk">Run checker →</button></div>
+</section>
+
+<style>
+.chkbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.chkbar select{padding:7px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);min-height:38px}
+.sev{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:700;color:#fff}
+.sev.error{background:var(--red)}.sev.warn{background:var(--amb)}.sev.info{background:var(--slate)}
+.sum3{display:flex;gap:18px;flex-wrap:wrap;margin:4px 0 12px;font-size:14px}
+.sum3 b{font-size:24px;margin-right:4px}
+#fT td{vertical-align:top}
+</style>
+<section class="page" id="p-chk">
+  <div class="phead"><div class="grow"><h2>Checker</h2></div></div>
+  <p class="lede">Checks your <b>current OPR and C&amp;S workbooks</b> (whole month so far) with today's new values laid over them: missing chemistry against tonnage, tonnage without chemistry, mass balance (ROM = sized ore + wet fines − jig reject + loss), jig and fines balances, PSD totals, impossible chemistry, outliers, copy-paste repeats, sample-number and shift mismatches, Excel errors — and for the report date, every entered value against the source reports.</p>
+  <div class="chkbar">
+    <button class="btn pri" id="runChk">Run checker</button>
+    <select id="fSev" aria-label="Severity"><option value="">All severities</option><option value="error">Errors</option><option value="warn">Warnings</option><option value="info">Info</option></select>
+    <select id="fBook" aria-label="Report"><option value="">OPR + C&amp;S</option><option value="OPR">OPR only</option><option value="CS">C&amp;S only</option></select>
+    <select id="fDay" aria-label="Day"><option value="">All days</option><option value="today">Report date only</option></select>
+    <button class="btn" id="cpChk">Copy findings</button>
+    <span class="hint" id="chkMsg"></span>
+  </div>
+  <div class="sum3" id="chkSum"></div>
+  <div class="scroll"><table class="tbl" id="fT"></table></div>
+  <div class="nextbar"><button class="btn pri" data-go="out">Write &amp; export →</button></div>
+</section>
+
+<style>
+.outg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.box{border:1px solid var(--rule);border-radius:var(--rad);padding:16px;background:var(--card);box-shadow:var(--shadow)}
+.box h3{font-size:19px;margin-bottom:6px}
+.opt{display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.opt input{width:18px;height:18px}
+.blocks{display:flex;flex-direction:column;gap:6px;max-height:520px;overflow:auto;border:1px solid var(--rule);border-radius:6px;padding:8px}
+.blk{display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--rule);padding:4px 2px;font-size:13.5px}
+.blk code{font-size:12.5px;overflow-wrap:anywhere}
+.uptd{border-collapse:collapse;font-size:14px}.uptd td,.uptd th{padding:4px 10px;border-bottom:1px solid var(--rule)}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:6px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+.busy{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 70%,transparent);display:none;align-items:center;justify-content:center;z-index:9;font-size:16px}
+.busy.on{display:flex}
+@media print{body{display:block}.appbar,.tabs,.nextbar,#p-src,#p-chk,.noprint{display:none!important}.page{display:none!important}#p-out.page{display:block!important}#printArea{display:block!important}}
+@media(max-width:600px){.tbl{font-size:12.5px}.tbl th,.tbl td{padding:4px 4px}.bar h1 small{display:none}}
+</style>
+<section class="page" id="p-out">
+  <div class="phead"><div class="grow"><h2>Write &amp; export</h2><p>Download your workbooks with the day filled in, copy paste blocks, or print the daily summary.</p></div></div>
+  <div class="outg">
+    <div class="box">
+      <h3>Write into your workbooks</h3>
+      <p class="hint" style="margin:0 0 6px">Only input cells are written (sample no., tonnage, chemistry, moisture, PSD). Formulas, formats and charts are untouched; Excel recalculates when you open the file. Blank source values never erase what is already there.</p>
+      <label class="opt"><input type="checkbox" id="onlyBlank"> Only fill empty cells (don't overwrite existing values)</label>
+      <label class="opt"><input type="checkbox" id="holdMt"> Hold back tonnage for shifts whose chemistry is still pending</label>
+      <div id="wPlan" class="hint"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="btn pri" id="dlOpr" disabled>Download updated OPR</button>
+        <button class="btn pri" id="dlCs" disabled>Download updated C&amp;S report</button>
+      </div>
+      <div id="wRes" class="hint" style="margin-top:8px"></div>
+      <details style="margin-top:10px"><summary>Cells that will change an existing value <span id="confN"></span></summary><div class="scroll"><table class="tbl" id="confT"></table></div></details>
+    </div>
+    <div class="box">
+      <h3>FIR "UPTD" figures</h3>
+      <p class="hint" style="margin:0 0 6px">Month-to-date recovery and alumina, from the OPR workbook (days before the report date) plus today's values.</p>
+      <div class="scroll"><table class="uptd" id="uptd"></table></div>
+      <button class="btn" id="cpUptd" style="margin-top:8px">Copy UPTD table</button>
+    </div>
+  </div>
+  <div class="box" style="margin-top:14px">
+    <h3>Paste blocks (if you prefer to paste into the online workbook)</h3>
+    <p class="hint" style="margin:0 0 8px">Each block is a run of input cells for the A/B/C shift rows. Click the first cell shown, then paste. Formula columns are never included, so a sheet may need two or three blocks.</p>
+    <div class="blocks" id="blocks"></div>
+  </div>
+  <div class="box" style="margin-top:14px">
+    <h3>Daily summary</h3>
+    <div id="printArea"></div>
+    <button class="btn noprint" id="prt" style="margin-top:8px">Print / save as PDF</button>
+  </div>
+  <div class="nextbar"><button class="btn pri" data-go="dash">Open dashboard →</button></div>
+</section>
+<section class="page" id="p-dash" style="max-width:none">
+  <div class="chkbar"><button class="btn pri" id="dashRef">Refresh with today's values</button><span class="hint" id="dashMsg">Uses the OPR and C&amp;S workbooks added on the Sources tab, with the report date's new values laid in and the formulas recalculated here — no need to open Excel first.</span></div>
+  <iframe id="dashF" title="ROM quality dashboard" style="width:100%;height:calc(100vh - 150px);min-height:620px;border:1px solid var(--rule);border-radius:var(--rad);background:#f3f5f9;box-shadow:var(--shadow)"></iframe>
+</section>
+</main>
+<!--DASH-->
+<div class="toast" id="toast"></div>
+<div class="busy" id="busy"><span id="busyMsg">Reading…</span></div>
+<input type="file" id="fileIn" hidden multiple accept=".xlsx,.xlsm,.xls,.xlsb,.csv">
+<!--LIBS-->
+<script>
+{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const C = window.Core, K = window.Check, P = window.Patch;
+const SH = C.SH, pad = n => (n < 10 ? '0' : '') + n;
+const ST = { date: null, cards: {}, manual: {}, res: null, findings: [] };
+const LS = k => 'nrdopr.' + k;
+function lsGet(k, d) { try { const v = localStorage.getItem(LS(k)); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(LS(k), JSON.stringify(v)); } catch (e) { } }
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); }
+function busy(on, m) { $('#busy').classList.toggle('on', !!on); if (m) $('#busyMsg').textContent = m; }
+const f = (v, d) => v === null || v === undefined || v === '' ? '' : (typeof v === 'number' ? (d === undefined ? (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toFixed(3)) : v.toFixed(d)) : esc(v));
+
+/* ---------- source cards ---------- */
+const CARDS = [
+  { id: 'dpr', grp: 'prod', req: 1, name: 'PP1 NIM Daily Production Report', file: '09_Daily_Production_Report – Dec', feeds: 'Plant Production: LRP shift tonnages (ROM, oversize, sized ore, CLF, wet fines, loss), jig, H.C. recovery, run hours, DC-4', pick: 'day', parse: C.parseDPR },
+  { id: 'ioppProd', grp: 'prod', req: 1, name: 'IOPP NIM Production Report', file: 'IOPP_Production_report_DEC', feeds: 'IOPP fines (18TC001), slime loss, H.C. feed & concentrate, IOPP ROM', pick: 'day', parse: C.parseIoppProd },
+  { id: 'bbin', grp: 'prod', req: 0, name: 'Logistics NIM Daily Report (BBIN)', file: 'BBIN_DAILY_REPORT_DEC', feeds: 'Optional backup — NDC-20 / 500 TPH tonnage and IOPP tele-stacker / plough split, used only for shifts the bottom-bin report has not filled yet', pick: 'day', parse: C.parseBBIN },
+  { id: 'lims', grp: 'lab', req: 1, name: 'LIMS chemistry exports', file: 'Reports_Noamundi (OL-1 SPU and IOPP SPU)', feeds: 'Chemistry for LRP, IOPP and C&S plants — add the OL-1 and IOPP SPU exports (Bottom Bin SPU not needed)', pick: 'lims', parse: C.parseLIMS, multi: true },
+  { id: 'ol1', grp: 'lab', req: 1, name: 'OL-1 Product Analysis Report', file: 'OL-1 REPORT ON <month>', feeds: 'LRP + ISS / Sandvik / Metso KTM sample numbers, moisture, pulp density, PSD', pick: 'day2', parse: g => C.parsePhys(g, 'ol1') },
+  { id: 'ioppPhys', grp: 'lab', req: 1, name: 'IOPP Product Analysis Report', file: 'IOPP_REPORT_<MONTH>', feeds: 'IOPP + Metso LT (NIM) sample numbers, moisture, pulp density, PSD', pick: 'dayDot', parse: g => C.parsePhys(g, 'ioppPhys') },
+  { id: 'bbm', grp: 'prod', req: 1, name: 'Bottom-bin Daily Report', file: '09. DAILY REPORT BOTTOMBIN', feeds: 'NDC-20 and 500 TPH tonnage, chemistry, moisture and PSD; NDC-21; WF-1; IOPP tele-stacker / plough-feeder split', pick: 'bbm', parse: C.parseBBM, multi: true },
+  { id: 'csProd', grp: 'prod', req: 1, name: 'C&S Product Report (shift-wise)', file: 'Product Report (CS Plant) NIM & KTM', feeds: 'ISS, Sandvik (BSM) and Metso KTM CF / SF / CLO tonnage by shift', pick: 'shiftwise', parse: null },
+  { id: 'oprBook', grp: 'book', req: 1, name: 'Your current OPR workbook', file: 'Ore_Processing_Report', feeds: 'Target: written with today\'s values; checked by the checker; month-to-date for UPTD', pick: 'book', target: true },
+  { id: 'csBook', grp: 'book', req: 1, name: 'Your current C&S report workbook', file: '09. NOA- C&S Plant Report', feeds: 'Target: ISS / Sandvik / Metso KTM / Metso NIM sheets of the month', pick: 'book', target: true },
+];
+function cardHTML(c) {
+  const badge = c.target ? '<span class="badge req">Your workbook</span>' : c.req ? '<span class="badge req">Required</span>' : '<span class="badge">Optional</span>';
+  return `<div class="card${c.target ? ' target' : ''}" id="card-${c.id}" data-id="${c.id}">
+  <div class="ch"><span class="lamp" aria-hidden="true"></span><h3>${esc(c.name)}</h3>${badge}</div><div class="feeds">${esc(c.feeds)}</div><div class="hint">File: ${esc(c.file)}</div>
+  <div class="acts"><button class="btn" data-act="up">⤒ Upload</button>${c.target ? '' : '<button class="btn" data-act="paste">⧉ Paste</button>'}<button class="btn" data-act="clear" hidden>✕ Clear</button></div>
+  <div class="pastebox"><textarea placeholder="Click here and press Ctrl+V to paste the sheet copied from the mail preview" aria-label="Paste ${esc(c.name)}"></textarea><span class="hint">Tables copied from Outlook / Gmail previews or Excel Online are read cell by cell.</span></div>
+  <div class="items"></div><div class="st">Not added yet — upload, drop a file here, or paste.</div></div>`;
+}
+const GROUPS = [['prod', 'Production reports'], ['lab', 'Laboratory reports'], ['book', 'Your monthly workbooks (to update, check and feed the dashboard)']];
+$('#cards').innerHTML = GROUPS.map(([g, t]) => `<div class="ghead">${esc(t)}</div><div class="grid">${CARDS.filter(c => c.grp === g).map(cardHTML).join('')}</div>`).join('');
+let pendingCard = null;
+$('#cards').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const card = b.closest('.card'); const id = card.dataset.id;
+  if (b.dataset.act === 'up') { pendingCard = id; $('#fileIn').value = ''; $('#fileIn').click(); }
+  if (b.dataset.act === 'paste') { const pb = card.querySelector('.pastebox'); pb.classList.toggle('on'); if (pb.classList.contains('on')) pb.querySelector('textarea').focus(); }
+  if (b.dataset.act === 'clear') { delete ST.cards[id]; renderCard(id); recompute(); }
+  if (b.dataset.rm !== undefined) { const it = ST.cards[id]; it.items.splice(+b.dataset.rm, 1); if (!it.items.length) delete ST.cards[id]; renderCard(id); recompute(); }
+});
+$('#fileIn').addEventListener('change', e => { if (pendingCard) addFiles(pendingCard, [...e.target.files]); });
+$$('.card').forEach(card => {
+  card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('drop'); });
+  card.addEventListener('dragleave', () => card.classList.remove('drop'));
+  card.addEventListener('drop', e => { e.preventDefault(); card.classList.remove('drop'); addFiles(card.dataset.id, [...e.dataTransfer.files]); });
+  const ta = card.querySelector('textarea'); if (!ta) return;
+  ta.addEventListener('paste', e => {
+    e.preventDefault(); const html = e.clipboardData.getData('text/html'); const text = e.clipboardData.getData('text/plain');
+    let g = html && /<table/i.test(html) ? gridFromHTML(html) : gridFromText(text);
+    if (!g || !g.length) { toast('Nothing to paste'); return; }
+    addGrid(card.dataset.id, g, 'Pasted ' + new Date().toLocaleTimeString().slice(0, 5)); ta.value = ''; card.querySelector('.pastebox').classList.remove('on');
+  });
+});
+function gridFromText(t) { if (!t) return []; return t.replace(/\r/g, '').split('\n').map(l => l.split('\t').map(v => v === '' ? null : v)); }
+function gridFromHTML(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html'); const tables = [...doc.querySelectorAll('table')];
+  const tb = tables.sort((a, b) => b.rows.length - a.rows.length)[0]; const g = []; const occ = {};
+  [...tb.rows].forEach((tr, r) => { g[r] = g[r] || []; let c = 0; for (const td of tr.cells) { while (occ[r + ',' + c]) c++; const v = td.innerText !== undefined ? td.textContent.replace(/ /g, ' ').trim() : ''; const rs = +td.rowSpan || 1, cs = +td.colSpan || 1; for (let i = 0; i < rs; i++) for (let j = 0; j < cs; j++) { occ[(r + i) + ',' + (c + j)] = 1; (g[r + i] = g[r + i] || [])[c + j] = (i === 0 && j === 0 && v !== '') ? v : null; } c += cs; } });
+  return g.map(row => { const out = []; for (let i = 0; i < row.length; i++) out.push(row[i] === undefined ? null : row[i]); return out; });
+}
+async function addFiles(id, files) {
+  for (const file of files) {
+    busy(true, 'Reading ' + file.name + ' (' + Math.round(file.size / 1024) + ' KB)…');
+    try {
+      const buf = await file.arrayBuffer();
+      const names = XLSX.read(buf, { type: 'array', bookSheets: true }).SheetNames;
+      const item = { kind: 'file', label: file.name, buf, names };
+      const c = ST.cards[id] = ST.cards[id] && CARDS.find(x => x.id === id).multi ? ST.cards[id] : { items: [] };
+      if (!CARDS.find(x => x.id === id).multi) c.items = [];
+      c.items.push(item);
+    } catch (err) { toast('Could not read ' + file.name + ': ' + err.message); }
+  }
+  busy(false); await parseCard(id); recompute();
+}
+function addGrid(id, g, label) {
+  const c = ST.cards[id] = ST.cards[id] && CARDS.find(x => x.id === id).multi ? ST.cards[id] : { items: [] };
+  if (!CARDS.find(x => x.id === id).multi) c.items = [];
+  c.items.push({ kind: 'grid', label, grid: g }); parseCard(id).then(recompute);
+}
+/* choose and parse the sheet(s) for the report date */
+function readSheets(item, names) { const wb = XLSX.read(item.buf, { type: 'array', sheets: names }); return wb; }
+function daySheetName(names, d, kind) {
+  const D = d.getDate(), M = d.getMonth() + 1, Y = d.getFullYear();
+  const cands = kind === 'day' ? [String(D), pad(D)] : kind === 'day2' ? [pad(D), String(D)] : [pad(D) + '.' + pad(M) + '.' + Y, pad(D) + '-' + pad(M) + '-' + Y, pad(D) + '.' + pad(M) + '.' + String(Y).slice(2), pad(D), String(D)];
+  for (const c of cands) { const n = names.find(x => x.trim() === c); if (n) return n; }
+  return null;
+}
+async function parseCard(id) {
+  const def = CARDS.find(x => x.id === id); const c = ST.cards[id]; if (!c) { renderCard(id); return; }
+  const d = ST.date; c.parsed = []; c.msgs = [];
+  await new Promise(r => setTimeout(r, 10));
+  for (const it of c.items) {
+    try {
+      if (def.target) { if (it.kind !== 'file') continue; const mon3 = C.MONTHS[d.getMonth()].slice(0, 3); const want = id === 'csBook' ? ['ISS_', 'Sandvik_', 'Metso(KTM)_', 'Metso(NIM)_'].map(p => C.csSheetName(it.names, p, d)).filter(Boolean).concat(it.names.filter(n => /QUALITY\s*BALANCE/i.test(n) && n.toUpperCase().includes(mon3))) : it.names; if (id === 'csBook' && want.length < 4) c.msgs.push(['warn', 'Sheets for ' + C.MONTHS[d.getMonth()] + ' not all found in ' + it.label]); busy(true, 'Reading ' + it.label + '…'); it.wb = readSheets(it, want); c.msgs.push(['ok', it.label + ' · ' + want.length + ' sheets read']); continue; }
+      let grids = [];
+      if (it.kind === 'grid') grids = [[it.label, it.grid]];
+      else {
+        let names = [];
+        if (['day', 'day2', 'dayDot'].includes(def.pick)) { const n = daySheetName(it.names, d, def.pick); if (!n) { c.msgs.push(['err', 'No sheet for ' + C.fmtDate(d) + ' in ' + it.label + ' (sheets: ' + it.names.slice(0, 8).join(', ') + '…)']); continue; } names = [n]; }
+        else if (def.pick === 'PRODUCTS') names = [it.names.find(n => /^PRODUCTS$/i.test(n.trim())) || it.names[0]];
+        else if (def.pick === 'lims') names = [it.names.find(n => /^REPORT$/i.test(n.trim())) || it.names[0]];
+        else if (def.pick === 'shiftwise') { const mon = C.MONTHS[d.getMonth()].slice(0, 3); names = [it.names.find(n => /SHIFT\s*WISE/i.test(n) && n.toUpperCase().includes(mon) && n.includes(String(d.getFullYear()).slice(2))) || it.names.find(n => /SHIFT\s*WISE/i.test(n) && n.toUpperCase().includes(mon)) || it.names.find(n => /SHIFT\s*WISE/i.test(n))].filter(Boolean); }
+        else if (def.pick === 'bbm') names = it.names.filter(n => /NDC|500|WF-1|IOPP$|SHIFTING/i.test(n));
+        if (!names.length) { c.msgs.push(['err', 'Expected sheet not found in ' + it.label]); continue; }
+        busy(true, 'Reading ' + it.label + ' → ' + names.join(', ') + '…'); await new Promise(r => setTimeout(r, 10));
+        const wb = it.wbCache && it.wbCache.key === names.join('|') ? it.wbCache.wb : readSheets(it, names); it.wbCache = { key: names.join('|'), wb };
+        grids = names.map(n => [it.label + ' › ' + n, C.gridFromSheet(XLSX, wb.Sheets[n])]);
+      }
+      for (const [lab, g] of grids) {
+        let p;
+        if (id === 'csProd') p = C.parseCSProd(g, d); else p = def.parse(g);
+        p.label = lab; c.parsed.push(p);
+        if (!p.ok) { c.msgs.push(['err', lab + ': ' + (p.warnings || []).join(' ')]); continue; }
+        let m = lab; const w = p.warnings || [];
+        if (p.date) { if (!C.sameDay(p.date, d)) { c.msgs.push(['err', lab + ' is dated ' + C.fmtDate(p.date) + ', report date is ' + C.fmtDate(d)]); p.ok = false; continue; } m += ' · dated ' + C.fmtDate(p.date) + ' ✓'; }
+        if (id === 'lims') { const ds = p.recs.map(r => r.prepared).filter(Boolean).sort((a, b) => a - b); m += ' · ' + p.recs.length + ' samples' + (ds.length ? ' prepared ' + C.fmtDate(ds[0]) + '–' + C.fmtDate(ds[ds.length - 1]) : ''); }
+        if (id === 'screen') { const n = p.rows.filter(r => C.sameDay(r.date, d)).length; m += ' · ' + n + ' sample rows on ' + C.fmtDate(d); if (!n) w.push('no rows for the report date'); }
+        if (id === 'csProd') { if (!p.byDate[C.ymd(d)]) w.push('no row for ' + C.fmtDate(d)); else m += ' · row for ' + C.fmtDate(d) + ' ✓'; }
+        if (id === 'bbm') m += ' · ' + p.sheetType;
+        c.msgs.push([w.length ? 'warn' : 'ok', m + (w.length ? ' — ' + w.join('; ') : '')]);
+      }
+    } catch (err) { console.error(err); c.msgs.push(['err', it.label + ': ' + err.message]); }
+  }
+  busy(false); renderCard(id);
+}
+function renderCard(id) {
+  const card = $('#card-' + id); const c = ST.cards[id]; const st = card.querySelector('.st'); const items = card.querySelector('.items');
+  card.querySelector('[data-act=clear]').hidden = !c;
+  card.classList.remove('s-ok', 's-warn', 's-err');
+  if (!c) { st.className = 'st'; st.textContent = 'Not added yet — upload, drop a file here, or paste.'; items.innerHTML = ''; updProg(); return; }
+  const def = CARDS.find(x => x.id === id);
+  items.innerHTML = def.multi ? c.items.map((it, i) => `<span>${esc(it.label)}<button data-rm="${i}" aria-label="Remove">✕</button></span>`).join('') : '';
+  const worst = (c.msgs || []).some(m => m[0] === 'err') ? 'err' : (c.msgs || []).some(m => m[0] === 'warn') ? 'warn' : 'ok';
+  st.className = 'st'; st.innerHTML = (c.msgs || []).map(m => esc(m[1])).join('<br>') || 'Added';
+  card.classList.add('s-' + worst); updProg();
+}
+function updProg() {
+  const ok = CARDS.filter(c => { const x = ST.cards[c.id]; if (!x) return false; if (c.target) return true; return (x.parsed || []).some(p => p.ok); });
+  const req = CARDS.filter(c => c.req); const reqOk = req.filter(c => ok.includes(c));
+  $('#progTxt').textContent = ok.length + ' of ' + CARDS.length + ' added'; $('#progBar').style.width = (100 * ok.length / CARDS.length) + '%';
+  const miss = req.filter(c => !ok.includes(c)).map(c => c.name);
+  $('#progHint').textContent = miss.length ? 'Still needed: ' + miss.slice(0, 3).join(', ') + (miss.length > 3 ? ' and ' + (miss.length - 3) + ' more' : '') : 'All required reports added ✓';
+  $('#cSrc').textContent = ok.length + '/' + CARDS.length;
+}
+/* ---------- manual entries ---------- */
+const MAN = [
+  { title: 'Metso LT plant (NIM) tonnage', note: 'No production report for this plant — enter shift tonnage', rows: [['CF (crushed fines)', 'nim.CF'], ['SF (screen fines)', 'nim.SF']], cols: SH },
+  { title: 'Predicted ROM quantity & quality', note: 'Copy the block from your Excel and press Ctrl+V in any cell (with or without headings, rows or columns). Order: MT, Fe, SiO₂, Al₂O₃, P, K₂O.', rows: [['Dry ROM', 'pred.dry'], ['Wet (LRP) ROM', 'pred.lrp'], ['IOPP ROM', 'pred.iopp']], cols: ['mt', 'Fe', 'SiO2', 'Al2O3', 'P', 'K2O'], head: ['MT', 'Fe', 'SiO₂', 'Al₂O₃', 'P', 'K₂O'], tools: true },
+  { title: 'Overrides / optional', note: 'Only if the source is missing or wrong', rows: [['LD (S) B-4 t', 'ld'], ['Tele-stacker t', 'tele'], ['Plough feeder t', 'plough'], ['NDC-20 t', 'ndc20'], ['500 TPH t', 'tph500']], cols: SH },
+];
+function manHTML() {
+  return MAN.map((m, mi) => `<div class="card"${m.tools ? ' style="grid-column:1/-1"' : ''}><h3>${esc(m.title)}</h3><div class="feeds">${esc(m.note)}</div>${m.tools ? `<div class="acts"><button class="btn" data-man="tpl" data-mi="${mi}">Copy blank template for Excel</button><button class="btn" data-man="clr" data-mi="${mi}">Clear table</button><span class="hint" id="manMsg${mi}"></span></div>` : ''}<div class="scroll"><table data-mi="${mi}"><tr><th></th>${(m.head || m.cols).map(h => `<th>${esc(h)}</th>`).join('')}</tr>${m.rows.map(([lab, k]) => `<tr><td>${esc(lab)}</td>${m.cols.map(c => `<td><input inputmode="decimal" id="m-${k}.${c}" data-k="${k}.${c}" aria-label="${esc(lab + ' ' + c)}"></td>`).join('')}</tr>`).join('')}</table></div></div>`).join('');
+}
+$('#manual').innerHTML = manHTML();
+$('#manual').addEventListener('input', e => { const i = e.target.closest('input'); if (!i) return; const v = i.value.trim(); if (v === '') delete ST.manual[i.dataset.k]; else ST.manual[i.dataset.k] = v; i.classList.toggle('filled', v !== ''); lsSet('man.' + C.ymd(ST.date), ST.manual); clearTimeout(manHTML.t); manHTML.t = setTimeout(recompute, 350); });
+/* Excel-style paste into manual tables */
+const LABRE = [[/DRY/i, 0], [/WET|LRP/i, 1], [/IOPP/i, 2]];
+const COLRE = [[/^(MT|QTY|QUANTITY|TONN?AGE|TON|T)$/i, 'mt'], [/^FE/i, 'Fe'], [/^SIO/i, 'SiO2'], [/^AL/i, 'Al2O3'], [/^(P|PHOS)/i, 'P'], [/^K/i, 'K2O'], [/^A(\s*SHIFT)?$/i, 'A'], [/^B(\s*SHIFT)?$/i, 'B'], [/^C(\s*SHIFT)?$/i, 'C']];
+function pasteIntoTable(mi, text, startRow, startCol) {
+  const m = MAN[mi]; const lines = text.replace(/\r/g, '').split('\n').filter(l => l.trim() !== '').map(l => l.split('\t').map(x => x.trim()));
+  if (!lines.length) return 0;
+  const isNum = v => C.num(v) !== null;
+  const rowOfLabel = t => { if (m.rows.length === 3 && m.tools) { for (const [re, i] of LABRE) if (re.test(t)) return i; } const i = m.rows.findIndex(r => r[0].toUpperCase().startsWith(t.toUpperCase().slice(0, 3))); return i; };
+  const colOfHead = t => { const c = (COLRE.find(([re]) => re.test(t.replace(/[^A-Za-z0-9 ]/g, '').trim())) || [])[1]; return c ? m.cols.indexOf(c) : -1; };
+  let grid = lines;
+  // transposed? first row holds row labels (Dry / Wet / IOPP) as column heads
+  const head = grid[0]; const headIsRowLabels = m.tools && head.filter(t => t && !isNum(t) && LABRE.some(([re]) => re.test(t))).length >= 2;
+  if (headIsRowLabels) { const T = []; for (let c = 0; c < Math.max(...grid.map(r => r.length)); c++) T.push(grid.map(r => r[c] === undefined ? '' : r[c])); grid = T; }
+  // header row with column names?
+  let colMap = null; const h0 = grid[0];
+  if (h0.filter(t => t && !isNum(t)).length >= 2 && h0.some(t => colOfHead(t) >= 0)) { colMap = h0.map(colOfHead); grid = grid.slice(1); }
+  let n = 0, seq = startRow || 0;
+  for (const row of grid) {
+    let r = -1; const lab = row.find(t => t && !isNum(t)); if (lab) r = rowOfLabel(lab);
+    if (r < 0) r = seq; seq = r + 1; if (r >= m.rows.length) break;
+    let ci = startCol || 0;
+    row.forEach((v, j) => {
+      let c;
+      if (colMap) { c = colMap[j]; if (c === undefined || c < 0) return; }
+      else { if (!isNum(v) && !(v === '' && ci > 0)) return; c = ci++; }
+      if (c >= m.cols.length) return;
+      const k = m.rows[r][1] + '.' + m.cols[c]; const inp = document.getElementById('m-' + k); if (!inp) return;
+      const val = v === '' ? '' : String(C.num(v)); inp.value = val; if (val === '') delete ST.manual[k]; else ST.manual[k] = val; inp.classList.toggle('filled', val !== ''); if (val !== '') n++;
+    });
+  }
+  lsSet('man.' + C.ymd(ST.date), ST.manual); recompute(); return n;
+}
+$('#manual').addEventListener('paste', e => {
+  const inp = e.target.closest('input'); if (!inp) return; const t = e.clipboardData.getData('text/plain'); if (!/[\t\n]/.test(t.trim())) return;
+  e.preventDefault(); const tbl = inp.closest('table'); const mi = +tbl.dataset.mi; const m = MAN[mi]; const [rk, ck] = [inp.dataset.k.slice(0, inp.dataset.k.lastIndexOf('.')), inp.dataset.k.slice(inp.dataset.k.lastIndexOf('.') + 1)];
+  const n = pasteIntoTable(mi, t, m.rows.findIndex(r => r[1] === rk), m.cols.indexOf(ck)); toast(n + ' values pasted'); const msg = $('#manMsg' + mi); if (msg) msg.textContent = n + ' values pasted';
+});
+$('#manual').addEventListener('click', e => {
+  const b = e.target.closest('button[data-man]'); if (!b) return; const mi = +b.dataset.mi; const m = MAN[mi];
+  if (b.dataset.man === 'tpl') copyText(['ROM\t' + (m.head || m.cols).join('\t').replace(/₂/g, '2').replace(/₃/g, '3')].concat(m.rows.map(r => r[0] + '\t'.repeat(m.cols.length))).join('\n'));
+  if (b.dataset.man === 'clr') { m.rows.forEach(r => m.cols.forEach(c => { const k = r[1] + '.' + c; delete ST.manual[k]; const i = document.getElementById('m-' + k); if (i) { i.value = ''; i.classList.remove('filled'); } })); lsSet('man.' + C.ymd(ST.date), ST.manual); recompute(); }
+});
+function loadManual() { ST.manual = lsGet('man.' + C.ymd(ST.date), {}); $$('#manual input').forEach(i => { i.value = ST.manual[i.dataset.k] || ''; i.classList.toggle('filled', !!ST.manual[i.dataset.k]); }); }
+
+/* ---------- compute ---------- */
+function srcObj() {
+  const s = {}; const okP = id => (ST.cards[id] && ST.cards[id].parsed || []).filter(p => p.ok);
+  for (const id of ['dpr', 'ioppProd', 'bbin', 'ol1', 'ioppPhys', 'screen', 'csProd']) { const p = okP(id); if (p.length) s[id] = p[p.length - 1]; }
+  s.lims = okP('lims'); if (!s.lims.length) delete s.lims;
+  const bbm = {}; okP('bbm').forEach(p => { bbm[p.sheetType] = p.data; }); if (Object.keys(bbm).length) s.bbm = bbm;
+  return s;
+}
+function recompute() {
+  if (!ST.date) return;
+  const src = srcObj(); ST.res = C.compute({ date: ST.date, src, manual: ST.manual });
+  if ($('#holdMt') && $('#holdMt').checked) holdPendingMt(ST.res);
+  updProg();
+  renderGaps(); renderOPR(); renderCS(); renderOut();
+  ST.dashDirty = true; if ($('#p-dash').classList.contains('on')) { clearTimeout(recompute.dt); recompute.dt = setTimeout(dashRefresh, 600); }
+}
+function holdPendingMt(res) { for (const c of res.cells) { if (c.kind !== 'mt') continue; const g = findGroup(c); if (!g) continue; const sh = c.label.slice(-1); const S = res.streams[g.stream] && res.streams[g.stream][sh]; if (c.v > 0 && (!S || !S.chem)) { c.held = c.v; c.v = null; c.src = 'held (chemistry pending)'; } } }
+function findGroup(c) { if (c.book === 'OPR') return C.OPR_GROUPS.find(g => g.sheet === c.sheet && g.mt === c.col); const P = C.CS_PLANTS.find(p => p.prefix === c.sheet); return P && P.groups.find(g => g.mt === c.col); }
+function renderGaps() {
+  const fixed = [
+    ['Predicted ROM quantity & quality (Dry / Wet / IOPP)', 'Quality Balance columns B–G, N–S, Z–AE. Paste the block under Manual entries.'],
+    ['Metso LT (NIM) CF / SF tonnage', 'Metso(NIM) sheet MT columns — manual entry, as agreed.'],
+    ['LD (S) B-4 tonnage and quality', 'Plant Production V–X and LD B4 sheet — no report attached (not produced this month).'],
+    ['WF-2 & WF-3 feeder (WF-23) tonnage and quality', 'No report attached; sheet left untouched.'],
+    ['Shifting fines by shift', 'Bottom-bin report lists shifting fines by date only, not by shift — OPR "Shifting Fines" sheet left untouched.'],
+  ];
+  const dyn = (ST.res ? ST.res.missing : []).map(m => [m.what + ' not added', m.impact]);
+  $('#gaps').innerHTML = dyn.map(([a, b]) => `<li><b style="color:var(--red)">${esc(a)}</b> — ${esc(b)}</li>`).join('') + fixed.map(([a, b]) => `<li><b>${esc(a)}</b> — ${esc(b)}</li>`).join('');
+}
+/* ---------- OPR review ---------- */
+function cellMap(book) { const m = new Map(); for (const c of ST.res.cells) if (c.book === book) m.set(c.sheet + '!' + c.ref, c); return m; }
+function wavg(rows, k) { let s = 0, t = 0; for (const r of rows) if (r.mt > 0 && r[k] !== null && r[k] !== undefined) { s += r.mt * r[k]; t += r.mt; } return t ? s / t : null; }
+function renderOPR() {
+  const R = ST.res, d = R.d, M = cellMap('OPR'), r0 = 5 + d;
+  const ppv = col => { const c = M.get('Plant Production!' + col + r0); return c ? c : null; };
+  const rows = C.PP_MAP.reduce((a, [col, key, sh]) => { (a[key] = a[key] || {})[sh] = col; return a; }, {});
+  const lab = { lrpRunHr: 'LRP run hours', rom: 'ROM processed (C3B+C3C)', oversize: 'Oversize produced (C6)', sized: 'Sized ore (W-5)', clf: 'Classifier fines (W-4)', wetFines: 'Wet fines (W-4 + FC-14)', totalLoss: 'Slime / total loss', jigFeed: 'Jig feed (FC-11)', jigConc: 'Jig concentrate (FC-12)', jigRej: 'Jig reject', jigRunHr: 'Jig run hours', hcRec: 'H.C. recovery (FC-14)' };
+  const extra = [['IOPP fines 18TC001', ['BH', 'BI', 'BJ']], ['IOPP slime loss', ['BL', 'BM', 'BN']], ['IOPP H.C. feed', ['CA', 'CB', 'CC']], ['IOPP H.C. concentrate', ['CD', 'CE', 'CF']], ['IOPP tele-stacker (18CV007)', ['BU', 'BV', 'BW']], ['IOPP plough feeder (18CV008)', ['BX', 'BY', 'BZ']], ['LD (S) B-4', ['V', 'W', 'X']]];
+  const td = c => { if (!c || c.v === null) return '<td class="num miss">–</td>'; return `<td class="num${c.src === 'manual' ? ' man' : ''}" title="${esc(c.src)}">${f(c.v, Math.abs(c.v) < 30 && c.label.includes('hours') ? 1 : 0)}</td>`; };
+  let h = '<tr><th class="l">Item</th><th>A</th><th>B</th><th>C</th><th>Day</th><th class="l">Source</th></tr>';
+  const line = (name, cols) => { const cs = cols.map(col => ppv(col)); const tot = cs.reduce((s, c) => s + (c && c.v || 0), 0); const src = (cs.find(c => c && c.v !== null) || cs[0] || {}).src || 'missing'; return `<tr><td>${esc(name)}</td>${cs.map(td).join('')}<td class="num"><b>${cs.some(c => c && c.v !== null) ? f(tot, name.includes('hours') ? 1 : 0) : '–'}</b></td><td class="sm">${esc(src)}</td></tr>`; };
+  h += '<tr class="grp"><td colspan="6">LRP wet plant (PP1)</td></tr>';
+  for (const k in rows) h += line(lab[k], SH.map(s => rows[k][s]));
+  const bf = ppv('BF'); h += `<tr><td>DCM dry ROM (DC-4)</td><td></td><td></td><td></td><td class="num"><b>${bf && bf.v !== null ? f(bf.v, 0) : '–'}</b></td><td class="sm">${esc(bf ? bf.src : '')}</td></tr>`;
+  h += '<tr class="grp"><td colspan="6">IOPP &amp; others</td></tr>';
+  for (const [n, cols] of extra) h += line(n, cols);
+  $('#ppT').innerHTML = h;
+  // KPIs
+  const tot = cols => cols.reduce((s, col) => s + ((ppv(col) || {}).v || 0), 0);
+  const rom = tot(['F', 'G', 'H']), so = tot(['N', 'O', 'P']), wf = tot(['Z', 'AA', 'AB']), jr = tot(['AP', 'AQ', 'AR']), tl = tot(['AD', 'AE', 'AF']), io = tot(['BH', 'BI', 'BJ']), ios = tot(['BL', 'BM', 'BN']);
+  const pct = (a, b) => b ? (100 * a / b).toFixed(1) + '%' : '–';
+  $('#oprK').innerHTML = [['LRP ROM', f(rom, 0) + ' t'], ['Sized ore', pct(so, rom)], ['Fines (net of jig reject)', pct(wf - jr, rom)], ['Loss', pct(tl, rom)], ['IOPP fines', f(io, 0) + ' t'], ['IOPP slime loss', pct(ios, io + ios)]].map(([a, b]) => `<div class="kpi"><b>${b}</b><span>${a}</span></div>`).join('');
+  // quality table
+  $('#qT').innerHTML = qualityRows('OPR', C.OPR_GROUPS.map(g => Object.assign({ sheetName: g.sheet }, g)), M);
+  pendingBox('#oprPend', C.OPR_GROUPS);
+  const nCells = R.cells.filter(c => c.book === 'OPR' && c.v !== null).length; $('#cOpr').textContent = nCells;
+}
+function qualityRows(book, groups, M) {
+  const R = ST.res; const d = R.d;
+  let h = '<tr><th class="l">Stream / shift</th><th class="l">Sample</th><th>MT</th><th>Fe</th><th>SiO₂</th><th>Al₂O₃</th><th>P</th><th>K₂O</th><th>Moist / PD</th><th>PSD Σ</th><th class="l">Source</th></tr>';
+  let sheetPrev = null;
+  for (const G of groups) {
+    const sheet = G.sheetName;
+    if (book === 'CS' && sheetPrev !== G.plantName) { h += `<tr class="grp"><td colspan="11">${esc(G.plantName)}</td></tr>`; sheetPrev = G.plantName; }
+    const S = R.streams[G.stream] || {};
+    const rows = SH.map(sh => {
+      const row = 6 + 4 * (d - 1) + SH.indexOf(sh); const get = col => col ? M.get(sheet + '!' + col + row) : null;
+      const mtC = G.mt ? get(G.mt) : null; let mt = mtC ? mtC.v : null;
+      if (!G.mt) { const ppCol = { SO: 'N', CLF: 'R', WF: 'Z', SL: 'AD', JF: 'AH', JC: 'AL', JR: 'AP', HCC: 'BB', IPFO: 'BH', IPSL: 'BL', IPLT: 'BU', IPPSP: 'BX', IPHCC: 'CD', IPHCF: 'CA' }[G.stream]; if (ppCol) { const c = M.get('Plant Production!' + C.colLet(C.colNum(ppCol) + SH.indexOf(sh)) + (5 + d)); mt = c ? c.v : null; } }
+      const s = S[sh]; const chem = {}; for (const k of C.CHEM5) { const c = get(G.chemCols[k]); chem[k] = c ? c.v : null; }
+      const moist = get(G.moist) || get(G.pd); const psdCols = C.colRange(G.psdStart, C.colLet(C.colNum(G.psdStart) + G.labels.length - 1)); const pv = psdCols.map(c => (get(c) || {}).v); const ps = pv.some(v => v !== null && v !== undefined) ? pv.reduce((a, b) => a + (b || 0), 0) : null;
+      return { sh, s, mt, mtC, chem, moist: moist ? moist.v : null, ps, src: (get(G.chemCols.Fe) || mtC || {}).src };
+    });
+    const any = rows.some(r => r.s || r.mt);
+    if (!any) { h += `<tr><td>${esc(G.name)}</td><td colspan="10" class="sm">no data for this date</td></tr>`; continue; }
+    for (const r of rows) {
+      const pend = r.s && !r.s.chem && r.s.samples && r.s.samples.length; const nr = r.s && r.s.notRunning;
+      const chemTd = k => r.chem[k] !== null && r.chem[k] !== undefined ? `<td class="num">${f(r.chem[k], k === 'P' || k === 'K2O' ? 3 : 2)}</td>` : `<td class="num ${pend ? 'pend' : 'miss'}">${pend ? 'pending' : nr ? 'n/r' : '–'}</td>`;
+      h += `<tr><td>${esc(G.name)} · <b>${r.sh}</b></td><td class="samp">${esc(r.s && r.s.samples ? r.s.samples.join(', ') : nr ? 'not running' : '')}</td><td class="num${r.mtC && r.mtC.src === 'manual' ? ' man' : ''}">${r.mt !== null && r.mt !== undefined ? f(r.mt, 0) : '<span class="sm">–</span>'}</td>${C.CHEM5.map(chemTd).join('')}<td class="num">${r.moist !== null ? f(r.moist, 2) : ''}</td><td class="num">${r.ps !== null ? f(r.ps, 1) : ''}</td><td class="sm">${esc(r.src || '')}</td></tr>`;
+    }
+    const rw = rows.map(r => Object.assign({ mt: r.mt }, r.chem));
+    if (rows.filter(r => r.mt > 0).length > 1) h += `<tr class="avg"><td>${esc(G.name)} · day</td><td></td><td class="num">${f(rows.reduce((s, r) => s + (r.mt || 0), 0), 0)}</td>${C.CHEM5.map(k => { const v = wavg(rw, k); return `<td class="num">${v === null ? '' : f(v, k === 'P' || k === 'K2O' ? 3 : 2)}</td>`; }).join('')}<td></td><td></td><td class="sm">t-weighted</td></tr>`;
+  }
+  return h;
+}
+function pendingBox(sel, groups) {
+  const R = ST.res; const list = [];
+  for (const G of groups) { const S = R.streams[G.stream]; if (!S) continue; for (const sh of SH) { const s = S[sh]; if (s && (s.chemMissing || []).length) list.push(G.name + ' ' + sh + ': ' + s.chemMissing.join(', ')); } }
+  const el = $(sel); el.hidden = !list.length; el.innerHTML = list.length ? `<b>${list.length} shift sample(s) not yet in LIMS</b> — re-run after the next LIMS export to fill them: <span class="sm">${esc(list.join(' · '))}</span>` : '';
+}
+function renderCS() {
+  const M = cellMap('CS'); const groups = []; C.CS_PLANTS.forEach(P => P.groups.forEach(g => groups.push(Object.assign({ sheetName: P.prefix, plantName: P.name }, g))));
+  $('#csT').innerHTML = qualityRows('CS', groups, M); pendingBox('#csPend', groups);
+  const d = ST.res.d; const tot = pid => C.CS_PLANTS.find(p => p.id === pid).groups.reduce((s, g) => s + SH.reduce((a, sh) => { const c = M.get(C.CS_PLANTS.find(p => p.id === pid).prefix + '!' + g.mt + (6 + 4 * (d - 1) + SH.indexOf(sh))); return a + (c && c.v || 0); }, 0), 0);
+  $('#csK').innerHTML = C.CS_PLANTS.map(P => `<div class="kpi"><b>${f(tot(P.id), 0)} t</b><span>${esc(P.name)}</span></div>`).join('');
+  $('#cCs').textContent = ST.res.cells.filter(c => c.book === 'CS' && c.v !== null).length;
+}
+/* ---------- write & export ---------- */
+function bookItem(id) { const c = ST.cards[id]; return c && c.items[0] && c.items[0].kind === 'file' ? c.items[0] : null; }
+function editsFor(book) {
+  const it = bookItem(book === 'OPR' ? 'oprBook' : 'csBook'); const names = it ? it.names : [];
+  const mon = C.MONTHS[ST.date.getMonth()]; const dflt = p => p + mon.charAt(0) + mon.slice(1, 3).toLowerCase();
+  return ST.res.cells.filter(c => c.book === book && c.v !== null && c.v !== undefined && c.v !== '').map(c => ({ sheet: book === 'CS' ? (C.csSheetName(names, c.sheet, ST.date) || dflt(c.sheet)) : c.sheet, ref: c.ref, v: c.v, label: c.label, src: c.src }));
+}
+function conflicts(book) {
+  const it = bookItem(book === 'OPR' ? 'oprBook' : 'csBook'); if (!it || !it.wb) return [];
+  const out = []; for (const e of editsFor(book)) { const ws = it.wb.Sheets[e.sheet]; if (!ws) continue; const x = ws[e.ref]; if (!x || x.v === '' || x.v === null || x.v === undefined) continue; const a = typeof x.v === 'number' ? x.v : String(x.v).trim(); const same = typeof e.v === 'number' ? (typeof a === 'number' && Math.abs(a - e.v) < 1e-6) : C.sampleKey(String(a)) === C.sampleKey(String(e.v).split(' + ')[0]); if (!same) out.push(Object.assign({ old: a }, e)); }
+  return out;
+}
+function renderOut() {
+  const o = editsFor('OPR'), c = editsFor('CS'); const ob = bookItem('oprBook'), cb = bookItem('csBook');
+  $('#wPlan').innerHTML = `Ready: <b>${o.length}</b> OPR cells and <b>${c.length}</b> C&amp;S cells for ${esc(C.fmtDate(ST.date))}.` + (!ob ? ' Add your OPR workbook on the Sources tab to download it updated.' : '') + (!cb ? ' Add your C&amp;S workbook to download it updated.' : '');
+  $('#dlOpr').disabled = !ob || !o.length; $('#dlCs').disabled = !cb || !c.length;
+  const cf = conflicts('OPR').concat(conflicts('CS'));
+  $('#confN').textContent = '(' + cf.length + ')';
+  $('#confT').innerHTML = '<tr><th class="l">Cell</th><th class="l">What</th><th>In workbook</th><th>New</th></tr>' + cf.slice(0, 400).map(x => `<tr><td>${esc(x.sheet + '!' + x.ref)}</td><td>${esc(x.label)}</td><td class="num">${f(x.old)}</td><td class="num">${f(x.v)}</td></tr>`).join('');
+  renderBlocks(); renderUPTD(); renderSummary();
+}
+async function download(book) {
+  const it = bookItem(book === 'OPR' ? 'oprBook' : 'csBook'); if (!it) return;
+  busy(true, 'Writing ' + it.label + '…');
+  try {
+    const r = await P.patchXlsx(it.buf, editsFor(book), { libs: { JSZip: window.JSZip, DOMParser, XMLSerializer }, onlyBlank: $('#onlyBlank').checked });
+    const name = it.label.replace(/\.xlsx?$/i, '') + ' (' + C.fmtDate(ST.date) + ').xlsx';
+    const blob = new Blob([r.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+    const rep = r.report; $('#wRes').innerHTML = `${esc(book)}: wrote <b>${rep.written}</b> cells into ${esc(name)}.` + (rep.skippedFilled.length ? ` Skipped ${rep.skippedFilled.length} already-filled cells.` : '') + (rep.skippedFormula.length ? ` <span style="color:var(--red)">Skipped ${rep.skippedFormula.length} cells that hold formulas: ${esc(rep.skippedFormula.slice(0, 8).join(', '))}</span>` : '') + (rep.missingSheet.length ? ` <span style="color:var(--red)">Sheets not found: ${esc(rep.missingSheet.join(', '))}</span>` : '');
+  } catch (e) { console.error(e); toast('Write failed: ' + e.message); }
+  busy(false);
+}
+$('#dlOpr').onclick = () => download('OPR'); $('#dlCs').onclick = () => download('CS');
+$('#onlyBlank').onchange = renderOut; $('#holdMt').onchange = recompute;
+function renderBlocks() {
+  const blocks = [];
+  for (const book of ['OPR', 'CS']) {
+    const ed = editsFor(book); const bySheet = {}; ed.forEach(e => (bySheet[e.sheet] = bySheet[e.sheet] || []).push(e));
+    for (const sheet in bySheet) {
+      const cells = bySheet[sheet]; const rows = [...new Set(cells.map(e => +e.ref.match(/\d+$/)[0]))].sort((a, b) => a - b);
+      // group rows into runs of consecutive rows (shift block or single day row)
+      const rowRuns = []; for (const r of rows) { const last = rowRuns[rowRuns.length - 1]; if (last && r === last[last.length - 1] + 1) last.push(r); else rowRuns.push([r]); }
+      for (const rr of rowRuns) {
+        const cols = [...new Set(cells.filter(e => rr.includes(+e.ref.match(/\d+$/)[0])).map(e => C.colNum(e.ref.match(/^[A-Z]+/)[0])))].sort((a, b) => a - b);
+        const runs = []; for (const c of cols) { const last = runs[runs.length - 1]; if (last && c === last[last.length - 1] + 1) last.push(c); else runs.push([c]); }
+        const val = new Map(cells.map(e => [e.ref, e.v]));
+        for (const run of runs) {
+          const tsv = rr.map(r => run.map(c => { const v = val.get(C.colLet(c) + r); return v === undefined || v === null ? '' : String(v); }).join('\t')).join('\n');
+          blocks.push({ label: book + ' · ' + sheet, range: C.colLet(run[0]) + rr[0] + ':' + C.colLet(run[run.length - 1]) + rr[rr.length - 1], start: C.colLet(run[0]) + rr[0], tsv });
+        }
+      }
+    }
+  }
+  ST.blocks = blocks;
+  $('#blocks').innerHTML = blocks.length ? blocks.map((b, i) => `<div class="blk"><span><b>${esc(b.label)}</b> — paste at <code>${esc(b.start)}</code> <span class="sm">(${esc(b.range)})</span></span><button class="btn" data-b="${i}">Copy</button></div>`).join('') : '<span class="hint">Nothing to paste yet.</span>';
+}
+$('#blocks').addEventListener('click', e => { const b = e.target.closest('button[data-b]'); if (!b) return; copyText(ST.blocks[+b.dataset.b].tsv); b.textContent = 'Copied ✓'; });
+function copyText(t) { const done = () => toast('Copied'); if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => fallbackCopy(t)); else fallbackCopy(t); }
+function fallbackCopy(t) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('Copied'); } catch (e) { toast('Copy failed'); } ta.remove(); }
+/* UPTD (month to date) from OPR workbook + today */
+function renderUPTD() {
+  const it = bookItem('oprBook'); const d = ST.res.d; const M = cellMap('OPR');
+  const ws = it && it.wb && it.wb.Sheets['Plant Production'];
+  const val = (sheet, ref) => { const c = M.get(sheet + '!' + ref); if (c && c.v !== null && +ref.match(/\d+$/)[0] && isToday(sheet, ref)) return c.v; const w = it && it.wb && it.wb.Sheets[sheet]; const x = w && w[ref]; return x && typeof x.v === 'number' ? x.v : 0; };
+  function isToday(sheet, ref) { const r = +ref.match(/\d+$/)[0]; if (sheet === 'Plant Production') return r === 5 + d; return r >= 6 + 4 * (d - 1) && r <= 8 + 4 * (d - 1); }
+  const sumPP = cols => { let s = 0; for (let dd = 1; dd <= d; dd++) for (const c of cols) { const ref = c + (5 + dd); const v = dd === d ? ((M.get('Plant Production!' + ref) || {}).v || 0) : (ws && ws[ref] && typeof ws[ref].v === 'number' ? ws[ref].v : 0); s += v; } return s; };
+  const rom = sumPP(['F', 'G', 'H']); const r = cols => rom ? (100 * sumPP(cols) / rom) : null;
+  const so = r(['N', 'O', 'P']), clf = r(['R', 'S', 'T']), sl = r(['AD', 'AE', 'AF']), wfp = rom ? 100 * (sumPP(['Z', 'AA', 'AB']) - sumPP(['AP', 'AQ', 'AR'])) / rom : null;
+  const jf = sumPP(['AH', 'AI', 'AJ']); const jc = jf ? 100 * sumPP(['AL', 'AM', 'AN']) / jf : null; const jrr = jf ? 100 * sumPP(['AP', 'AQ', 'AR']) / jf : null;
+  const al = (sheet, mtCol, alCol, ppCols) => { let s = 0, t = 0; for (let dd = 1; dd <= d; dd++) SH.forEach((sh, i) => { const row = 6 + 4 * (dd - 1) + i; let mt; if (ppCols) { const ref = ppCols[i] + (5 + dd); mt = dd === d ? ((M.get('Plant Production!' + ref) || {}).v || 0) : (ws && ws[ref] && typeof ws[ref].v === 'number' ? ws[ref].v : 0); } else mt = val(sheet, mtCol + row); const a = val(sheet, alCol + row); if (mt > 0 && a > 0) { s += mt * a; t += mt; } }); return t ? s / t : null; };
+  const rows = [['SO recovery %', so], ['CLF %', clf], ['Slime / total loss %', sl], ['Wet fines (net) %', wfp], ['Jig concentrate % of feed', jc], ['Jig reject % of feed', jrr],
+    ['SO Al₂O₃', al('CLO W7', null, 'G', ['N', 'O', 'P'])], ['CLF Al₂O₃', al('Classifier Fines W3', null, 'G', ['R', 'S', 'T'])], ['Wet fines Al₂O₃', al('Wet Fines W6', null, 'G', ['Z', 'AA', 'AB'])], ['Slime Al₂O₃', al('LRP Slime', null, 'G', ['AD', 'AE', 'AF'])], ['H.C. conc. Al₂O₃', al('Hydrocyclone', null, 'G', ['BB', 'BC', 'BD'])], ['Dry fines (NDC-20) Al₂O₃', al('NDC-20 (BD)', 'C', 'F')]];
+  ST.uptd = rows;
+  $('#uptd').innerHTML = '<tr><th style="text-align:left">Up to ' + esc(C.fmtDate(ST.date)) + '</th><th>Value</th></tr>' + rows.map(([a, v]) => `<tr><td>${esc(a)}</td><td class="num">${v === null ? '–' : v.toFixed(2)}</td></tr>`).join('') + (it ? '' : '<tr><td colspan="2" class="hint">Add the OPR workbook for month-to-date; showing today only.</td></tr>');
+}
+$('#cpUptd').onclick = () => copyText((ST.uptd || []).map(([a, v]) => a + '\t' + (v === null ? '' : v.toFixed(2))).join('\n'));
+function renderSummary() {
+  const R = ST.res; const M = cellMap('OPR'); const d = R.d;
+  const tot = cols => cols.reduce((s, col) => s + ((M.get('Plant Production!' + col + (5 + d)) || {}).v || 0), 0);
+  const q = (G, k) => { const rows = SH.map((sh, i) => { const row = 6 + 4 * (d - 1) + i; const ppCol = { SO: 'N', CLF: 'R', WF: 'Z', SL: 'AD', HCC: 'BB', IPFO: 'BH' }[G.stream]; const mt = G.mt ? ((M.get(G.sheet + '!' + G.mt + row) || {}).v) : (M.get('Plant Production!' + C.colLet(C.colNum(ppCol) + i) + (5 + d)) || {}).v; return { mt, [k]: (M.get(G.sheet + '!' + G.chemCols[k] + row) || {}).v }; }); return wavg(rows, k); };
+  const items = ['SO', 'CLF', 'WF', 'SL', 'HCC', 'IPFO', 'NDC20', 'TPH500'].map(s => C.OPR_GROUPS.find(g => g.stream === s));
+  const rows = items.map(G => { const v = k => q(G, k); return `<tr><td>${esc(G.name)}</td>${['Fe', 'SiO2', 'Al2O3', 'P'].map(k => `<td class="num">${f(v(k), k === 'P' ? 3 : 2)}</td>`).join('')}</tr>`; }).join('');
+  $('#printArea').innerHTML = `<h3 style="margin:0 0 6px">OPR-C&amp;S Builder · Ore processing — ${esc(C.fmtDate(ST.date))}</h3><p class="hint" style="margin:0 0 8px">LRP ROM ${f(tot(['F', 'G', 'H']), 0)} t · Sized ore ${f(tot(['N', 'O', 'P']), 0)} t · Wet fines ${f(tot(['Z', 'AA', 'AB']), 0)} t · Loss ${f(tot(['AD', 'AE', 'AF']), 0)} t · IOPP fines ${f(tot(['BH', 'BI', 'BJ']), 0)} t · DCM ${f(tot(['BF']), 0)} t</p><div class="scroll"><table class="tbl"><tr><th class="l">Product (t-weighted day)</th><th>Fe</th><th>SiO₂</th><th>Al₂O₃</th><th>P</th></tr>${rows}</table></div>`;
+}
+$('#prt').onclick = () => window.print();
+/* ---------- checker ---------- */
+function overlayWb(book) {
+  const it = bookItem(book === 'OPR' ? 'oprBook' : 'csBook'); const wb = it && it.wb ? { SheetNames: it.wb.SheetNames.slice(), Sheets: {} } : { SheetNames: [], Sheets: {} };
+  if (it && it.wb) for (const n of it.wb.SheetNames) wb.Sheets[n] = Object.assign({}, it.wb.Sheets[n]);
+  for (const e of editsFor(book)) { if (!wb.Sheets[e.sheet]) { wb.Sheets[e.sheet] = {}; wb.SheetNames.push(e.sheet); } wb.Sheets[e.sheet][e.ref] = { t: typeof e.v === 'number' ? 'n' : 's', v: e.v }; }
+  if (book === 'OPR') { // tonnage formula cells in block sheets -> show today's PP values to the checker
+    const M = cellMap('OPR'); const d = ST.res.d; const link = { 'CLO W7': ['D', 'N'], 'Classifier Fines W3': ['D', 'R'], 'Wet Fines W6': ['D', 'Z'], 'LRP Slime': ['D', 'AD'], 'Jig Fines': [['D', 'AH'], ['Y', 'AL'], ['AT', 'AP']], 'Hydrocyclone': ['D', 'BB'], 'IOPP Fines (18TC001)': ['D', 'BH'], 'IOPP Slime': ['D', 'BL'], 'IOPP Fines (PSP)': [['AD', 'BU'], ['BB', 'BX']], 'Hydro-cyclone IOPP': [['D', 'CD'], ['Z', 'CA']] };
+    for (const s in link) { const pairs = Array.isArray(link[s][0]) ? link[s] : [link[s]]; if (!wb.Sheets[s]) { wb.Sheets[s] = {}; wb.SheetNames.push(s); } for (const [tc, pc] of pairs) SH.forEach((sh, i) => { const c = M.get('Plant Production!' + C.colLet(C.colNum(pc) + i) + (5 + d)); if (c && c.v !== null) wb.Sheets[s][tc + (6 + 4 * (d - 1) + i)] = { t: 'n', v: c.v }; }); }
+  }
+  return wb;
+}
+function runChecker() {
+  if (!ST.res) return; busy(true, 'Checking…');
+  setTimeout(() => {
+    try {
+      let F = [];
+      const ob = bookItem('oprBook'), cb = bookItem('csBook');
+      const o = overlayWb('OPR'); if (o.SheetNames.includes('Plant Production') || o.SheetNames.length) F = F.concat(K.checkOPR(XLSX, o, { uptoDay: ST.res.d }));
+      const c = overlayWb('CS'); if (c.SheetNames.length) F = F.concat(K.checkCS(XLSX, c, ST.date, { uptoDay: ST.res.d }));
+      if (ob && ob.wb) F = F.concat(K.reconcile(XLSX, ob.wb, ST.res.cells, 'OPR', ST.date).map(x => Object.assign(x, { msg: x.msg + ' — already in workbook' })));
+      if (cb && cb.wb) F = F.concat(K.reconcile(XLSX, cb.wb, ST.res.cells, 'CS', ST.date).map(x => Object.assign(x, { msg: x.msg + ' — already in workbook' })));
+      // today's shifts whose chemistry is only pending in LIMS: downgrade tonnage-without-chemistry to a warning
+      const pend = new Set(); const nameOf = id => { const g = C.OPR_GROUPS.find(x => x.stream === id); if (g) return g.name; for (const P of C.CS_PLANTS) { const q = P.groups.find(x => x.stream === id); if (q) return q.name; } return id; };
+      for (const [id, S] of Object.entries(ST.res.streams)) for (const sh of SH) { const s = S[sh]; if (s && !s.chem && (s.chemMissing || []).length) pend.add(nameOf(id) + '|' + sh); }
+      F.forEach(x => { if (x.day === ST.res.d && /^Tonnage .* but no chemical/.test(x.msg) && pend.has(x.stream + '|' + x.shift)) { x.sev = 'warn'; x.msg = x.msg.replace(/ — .*/, ' — sample taken, chemistry still pending in LIMS'); } });
+      // pending chemistry for today
+      for (const [id, S] of Object.entries(ST.res.streams)) for (const sh of SH) { const s = S[sh]; if (s && (s.chemMissing || []).length) F.push({ sev: 'info', book: id.includes('.') ? 'CS' : 'OPR', day: ST.res.d, shift: sh, stream: id, msg: 'Chemistry pending in LIMS for ' + s.chemMissing.join(', ') }); }
+      if (!ob) F.unshift({ sev: 'info', book: 'OPR', msg: 'OPR workbook not added — only today\'s values were checked' });
+      if (!cb) F.unshift({ sev: 'info', book: 'CS', msg: 'C&S workbook not added — only today\'s values were checked' });
+      ST.findings = F; renderFindings();
+      $('#chkMsg').textContent = 'Checked ' + new Date().toLocaleTimeString().slice(0, 5);
+    } catch (e) { console.error(e); toast('Checker failed: ' + e.message); }
+    busy(false);
+  }, 30);
+}
+function renderFindings() {
+  const sev = $('#fSev').value, bk = $('#fBook').value, dy = $('#fDay').value; const order = { error: 0, warn: 1, info: 2 };
+  const F = ST.findings.filter(x => (!sev || x.sev === sev) && (!bk || x.book === bk) && (!dy || x.day === ST.res.d)).sort((a, b) => order[a.sev] - order[b.sev] || (b.day || 0) - (a.day || 0));
+  const n = s => ST.findings.filter(x => x.sev === s).length;
+  $('#chkSum').innerHTML = `<span><b style="color:var(--red)">${n('error')}</b>errors</span><span><b style="color:var(--amb)">${n('warn')}</b>warnings</span><span><b style="color:var(--slate)">${n('info')}</b>notes</span>`;
+  const ce = $('#cChk'); ce.textContent = n('error'); ce.classList.toggle('e', n('error') > 0);
+  $('#fT').innerHTML = '<tr><th class="l"></th><th class="l">Report · sheet</th><th class="l">Cell</th><th class="l">Day</th><th class="l">Finding</th></tr>' + F.slice(0, 1500).map(x => `<tr><td><span class="sev ${x.sev}">${x.sev}</span></td><td>${esc((x.book === 'CS' ? 'C&S' : x.book) + (x.sheet ? ' · ' + x.sheet : ''))}</td><td>${esc(x.ref || '')}</td><td style="white-space:nowrap">${x.day ? esc(x.day + (x.shift ? ' ' + x.shift : '')) : ''}</td><td>${esc(x.msg)}${x.stream && !x.msg.includes(x.stream) ? ' <span class="sm">(' + esc(x.stream) + ')</span>' : ''}</td></tr>`).join('') + (F.length > 1500 ? `<tr><td colspan="5" class="hint">${F.length - 1500} more…</td></tr>` : '');
+}
+$('#runChk').onclick = runChecker; ['#fSev', '#fBook', '#fDay'].forEach(s => $(s).onchange = renderFindings);
+$('#cpChk').onclick = () => copyText(['Severity\tReport\tSheet\tCell\tDay\tShift\tFinding'].concat(ST.findings.map(x => [x.sev, x.book, x.sheet || '', x.ref || '', x.day || '', x.shift || '', x.msg].join('\t'))).join('\n'));
+/* ---------- theme ---------- */
+const ACCENTS = [['Steel', '#2e6f8e', '#6fb3d4'], ['Tata blue', '#0b5cab', '#5aa3f0'], ['Teal', '#0f766e', '#4fd1c5'], ['Iron ore', '#b4361e', '#ff8a6b'], ['Amber', '#a35a00', '#f5b14a'], ['Forest', '#2f6b3a', '#7ccf8a'], ['Violet', '#5b3fa0', '#b39cff'], ['Graphite', '#3d4752', '#b0bcc8']];
+const TH = Object.assign({ mode: 'auto', acc: 0, den: 'cozy' }, lsGet('theme', {}));
+function applyTheme() {
+  const R = document.documentElement; if (TH.mode === 'auto') R.removeAttribute('data-theme'); else R.setAttribute('data-theme', TH.mode);
+  const a = ACCENTS[TH.acc] || ACCENTS[0]; R.style.setProperty('--acc', 'light-dark(' + a[1] + ',' + a[2] + ')'); R.setAttribute('data-density', TH.den);
+  const mt = document.querySelector('meta[name=theme-color]'); if (mt) mt.content = a[1];
+  $$('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === TH.mode)));
+  $$('#denSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.d === TH.den)));
+  $$('#accSw button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === TH.acc)));
+  lsSet('theme', TH);
+}
+$('#accSw').innerHTML = ACCENTS.map(([n, l]) => `<button title="${esc(n)}"><i style="background:${l}"></i>${esc(n)}</button>`).join('');
+$('#accSw').onclick = e => { const b = e.target.closest('button'); if (!b) return; TH.acc = [...b.parentNode.children].indexOf(b); applyTheme(); };
+$('#modeSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; TH.mode = b.dataset.m; applyTheme(); };
+$('#denSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; TH.den = b.dataset.d; applyTheme(); };
+$('#themeBtn').onclick = e => { e.stopPropagation(); const p = $('#themePop'); p.classList.toggle('on'); $('#themeBtn').setAttribute('aria-expanded', String(p.classList.contains('on'))); };
+document.addEventListener('click', e => { if (!e.target.closest('#themePop') && !e.target.closest('#themeBtn')) $('#themePop').classList.remove('on'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#themePop').classList.remove('on'); });
+applyTheme();
+$('#helpBtn').onclick = () => { showTab('src'); const g = $('#guide'); g.classList.toggle('on'); lsSet('guideHidden', !g.classList.contains('on')); };
+if (!lsGet('guideHidden', false)) $('#guide').classList.add('on');
+document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { showTab(b.dataset.go); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+/* ---------- tabs & date ---------- */
+function showTab(p) { $$('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.p === p))); $$('.page').forEach(s => s.classList.toggle('on', s.id === 'p-' + p)); if (p === 'chk' && !ST.findings.length) runChecker(); if (p === 'dash' && ST.dashDirty !== false) dashRefresh(); }
+/* ---------- embedded ROM dashboard ---------- */
+let dashReady = null;
+const unesc = t => t.replace(/<%%\/script/g, '</' + 'script');
+function dashInit() {
+  if (dashReady) return dashReady;
+  dashReady = new Promise(res => {
+    const f = $('#dashF'); f.onload = () => res(f.contentWindow);
+    const S1 = '<scr' + 'ipt>', S2 = '</scr' + 'ipt>';
+    f.srcdoc = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' + $('#dashCss').textContent + '</style></head><body>' + $('#dashBody').innerHTML
+      + S1 + 'window.XLSX = parent.XLSX;' + S2 + S1 + unesc($('#dashH2C').textContent) + S2 + S1 + unesc($('#dashApp').textContent) + S2 + '</body></html>';
+  });
+  return dashReady;
+}
+async function dashRefresh() {
+  const win = await dashInit();
+  const ob = bookItem('oprBook'), cb = bookItem('csBook');
+  if (!ob && !cb) { $('#dashMsg').textContent = 'Add your OPR and C&S workbooks on the Sources tab to see the report date here — or load workbooks inside the dashboard directly.'; ST.dashDirty = false; return; }
+  const msgs = [];
+  try {
+    for (const [it, book] of [[ob, 'OPR'], [cb, 'CS']]) {
+      if (!it) continue;
+      busy(true, 'Reading ' + it.label + ' with formulas…'); await new Promise(r => setTimeout(r, 30));
+      const wb = XLSX.read(it.buf, { type: 'array', cellFormula: true });
+      busy(true, 'Recalculating ' + (book === 'CS' ? 'C&S' : 'OPR') + ' with ' + C.fmtDate(ST.date) + ' values…'); await new Promise(r => setTimeout(r, 30));
+      const mon3 = C.MONTHS[ST.date.getMonth()].slice(0, 3);
+      const only = book === 'CS' ? ['ISS_', 'Sandvik_', 'Metso(KTM)_', 'Metso(NIM)_'].map(p => C.csSheetName(wb.SheetNames, p, ST.date)).filter(Boolean).concat(wb.SheetNames.filter(n => /QUALITY\s*BALANCE/i.test(n) && n.toUpperCase().includes(mon3))) : null;
+      const ed = ST.res ? editsFor(book) : [];
+      const st = window.EvalBook.recalc(XLSX, wb, ed, { sheets: only });
+      busy(true, 'Building dashboard…'); await new Promise(r => setTimeout(r, 20));
+      const monName = C.MONTHS[ST.date.getMonth()]; const n = win.__feed(wb, book, it.label.replace(/\.xls[xmb]?$/i, '') + ' (' + monName.charAt(0) + monName.slice(1).toLowerCase() + ' ' + ST.date.getFullYear() + ')');
+      msgs.push((book === 'CS' ? 'C&S' : 'OPR') + ': ' + ed.length + ' new values, ' + st.recalculated + ' formulas recalculated, ' + n + ' tables');
+    }
+    win.__setDate(C.ymd(ST.date));
+    $('#dashMsg').textContent = msgs.join(' · ') + ' — showing ' + C.fmtDate(ST.date) + '.';
+  } catch (e) { console.error(e); toast('Dashboard refresh failed: ' + e.message); }
+  busy(false); ST.dashDirty = false;
+}
+$('#dashRef').onclick = dashRefresh;
+$$('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.p));
+async function setDate(d) {
+  ST.date = d; const v = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); $('#rDate').value = v; lsSet('date', v);
+  loadManual(); ST.findings = []; $('#cChk').textContent = '–';
+  for (const id of Object.keys(ST.cards)) await parseCard(id);
+  recompute();
+}
+$('#rDate').onchange = () => { const v = $('#rDate').value; if (v) { const [y, m, dd] = v.split('-').map(Number); setDate(new Date(y, m - 1, dd)); } };
+$('#dPrev').onclick = () => { const d = new Date(ST.date); d.setDate(d.getDate() - 1); setDate(d); };
+$('#dNext').onclick = () => { const d = new Date(ST.date); d.setDate(d.getDate() + 1); setDate(d); };
+{ const y = new Date(); y.setDate(y.getDate() - 1); setDate(new Date(y.getFullYear(), y.getMonth(), y.getDate())); }
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
