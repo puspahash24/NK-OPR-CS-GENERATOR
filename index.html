@@ -2916,7 +2916,7 @@ function dashInit() {
     const f = $('#dashF'); f.onload = () => res(f.contentWindow);
     const S1 = '<scr' + 'ipt>', S2 = '</scr' + 'ipt>';
     f.srcdoc = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' + $('#dashCss').textContent + '</style></head><body>' + $('#dashBody').innerHTML
-      + S1 + 'window.XLSX = parent.XLSX;' + S2 + S1 + unesc($('#dashH2C').textContent) + S2 + S1 + unesc($('#dashApp').textContent) + S2 + '</body></html>';
+      + S1 + '(function(){var P=parent.XLSX,W=Object.create(P);W.read=function(d,o){if(d&&d.byteLength!==undefined&&!(d instanceof parent.ArrayBuffer)&&!(d instanceof parent.Uint8Array)){var u=new parent.Uint8Array(d.byteLength);u.set(new Uint8Array(d.buffer||d,d.byteOffset||0,d.byteLength));d=u;if(o&&o.type==="array"){}}return P.read(d,o);};window.XLSX=W;})();' + S2 + S1 + unesc($('#dashH2C').textContent) + S2 + S1 + unesc($('#dashApp').textContent) + S2 + '</body></html>';
   });
   return dashReady;
 }
